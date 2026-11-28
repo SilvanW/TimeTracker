@@ -1,6 +1,7 @@
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 from sqlmodel import select
 
 from app.database.db import SessionDep
@@ -8,6 +9,10 @@ from app.database.project import CreateProject, Project
 from app.database.project_budget import CreateProjectBudget, ProjectBudget
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+class ErrorResponse(BaseModel):
+    error: str
 
 
 @router.get("/")
@@ -28,11 +33,14 @@ def create_project(project: CreateProject, session: SessionDep) -> Project:
 @router.put("/{project_id}")
 def update_project(
     project_id: int, project: CreateProject, session: SessionDep
-) -> Project:
+) -> Union[ErrorResponse, Project]:
+    # Returns the project, or an ErrorResponse (200 + {"error": ...}
+    # convention used across this API). A typed ErrorResponse is returned
+    # (not a raw dict) so the union response model matches it unambiguously.
     db_project = session.get(Project, project_id)
 
     if not db_project:
-        return {"error": "Project not found"}
+        return ErrorResponse(error="Project not found")
 
     for key, value in project.model_dump().items():
         setattr(db_project, key, value)

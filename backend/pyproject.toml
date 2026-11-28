@@ -22,3 +22,13 @@ script_location = "%(here)s/alembic"
 prepend_sys_path = [
     "."
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["app"]
