@@ -1,8 +1,9 @@
-from enum import Enum
+from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from fastapi import APIRouter
-from sqlmodel import desc, func, select
+from sqlalchemy import and_, or_
+from sqlmodel import select
 
 from app.database.db import SessionDep
 from app.database.project import Project
@@ -15,8 +16,20 @@ from app.database.time import (
     Time,
     YearTime,
 )
+from app.routers.time_utils import (
+    hours_between,
+    iso_week,
+    iso_week_year_ranges,
+    year_range,
+)
 
 router = APIRouter(prefix="/time", tags=["time"])
+
+
+def _year_filter(year: int):
+    """WHERE clauses matching ``EXTRACT(YEAR FROM Time.start) == year``."""
+    start_of_year, start_of_next_year = year_range(year)
+    return Time.start >= start_of_year, Time.start < start_of_next_year
 
 
 @router.get("/")
@@ -24,7 +37,7 @@ def read_time(session: SessionDep, year: Optional[int] = None) -> list[Time]:
     query = select(Time)
 
     if year is not None:
-        query = query.where(func.extract("year", Time.start) == year)
+        query = query.where(*_year_filter(year))
 
     time = session.exec(query).all()
     return time
@@ -32,124 +45,166 @@ def read_time(session: SessionDep, year: Optional[int] = None) -> list[Time]:
 
 @router.get("/year")
 def get_time_by_year(session: SessionDep, year: Optional[int] = None) -> list[YearTime]:
-    query = (
-        select(
-            func.extract("year", Time.start).label("year"),
-            func.sum(func.extract("epoch", Time.end - Time.start) / 3600.0).label(
-                "total_time"
-            ),
-        )
-        .group_by(func.extract("year", Time.start))
-        .order_by(desc(func.extract("year", Time.start)))
-    )
+    query = select(Time.start, Time.end)
 
     if year is not None:
-        query = query.where(func.extract("year", Time.start) == year)
+        query = query.where(*_year_filter(year))
 
-    time = session.exec(query).all()
-    return time
+    totals = {}
+    for start, end in session.exec(query).all():
+        totals[start.year] = totals.get(start.year, 0.0) + hours_between(start, end)
+
+    return [
+        YearTime(year=y, total_time=total_time)
+        for y, total_time in sorted(totals.items(), reverse=True)
+    ]
 
 
 @router.get("/calendar_week")
 def get_time_by_calendar_week(
     session: SessionDep, year: Optional[int] = None
 ) -> list[KWTime]:
-    query = (
-        select(
-            func.extract("year", Time.start).label("year"),
-            func.extract("week", Time.start).label("calendar_week"),
-            func.sum(func.extract("epoch", Time.end - Time.start) / 3600.0).label(
-                "total_time"
-            ),
-        )
-        .group_by(func.extract("year", Time.start), func.extract("week", Time.start))
-        .order_by(
-            desc(func.extract("year", Time.start)),
-            desc(func.extract("week", Time.start)),
-        )
-    )
+    # Groups use the calendar year (EXTRACT(YEAR) semantics) combined with the
+    # ISO week number, so e.g. 2025-12-29 (ISO week 1 of 2026) is grouped as
+    # (2025, 1), exactly like the previous EXTRACT-based query.
+    query = select(Time.start, Time.end)
 
     if year is not None:
-        query = query.where(func.extract("year", Time.start) == year)
+        query = query.where(*_year_filter(year))
 
-    time = session.exec(query).all()
-    return time
+    totals = {}
+    for start, end in session.exec(query).all():
+        key = (start.year, iso_week(start))
+        totals[key] = totals.get(key, 0.0) + hours_between(start, end)
+
+    return [
+        KWTime(year=y, calendar_week=week, total_time=total_time)
+        for (y, week), total_time in sorted(totals.items(), reverse=True)
+    ]
 
 
 @router.get("/day_of_year")
 def get_time_by_day_of_year(
     session: SessionDep, year: Optional[int] = None
 ) -> list[DOYTime]:
-    query = (
-        select(
-            func.extract("year", Time.start).label("year"),
-            func.extract("doy", Time.start).label("day_of_year"),
-            func.sum(func.extract("epoch", Time.end - Time.start) / 3600.0).label(
-                "total_time"
-            ),
-        )
-        .group_by(func.extract("year", Time.start), func.extract("doy", Time.start))
-        .order_by(
-            desc(func.extract("year", Time.start)),
-            desc(func.extract("doy", Time.start)),
-        )
-    )
+    query = select(Time.start, Time.end)
 
     if year is not None:
-        query = query.where(func.extract("year", Time.start) == year)
+        query = query.where(*_year_filter(year))
 
-    time = session.exec(query).all()
-    return time
+    totals = {}
+    for start, end in session.exec(query).all():
+        key = (start.year, start.timetuple().tm_yday)
+        totals[key] = totals.get(key, 0.0) + hours_between(start, end)
+
+    return [
+        DOYTime(year=y, day_of_year=day, total_time=total_time)
+        for (y, day), total_time in sorted(totals.items(), reverse=True)
+    ]
+
+
+def _day_time_entry(entry: Time) -> DayTimeEntry:
+    return DayTimeEntry(
+        id=entry.id,
+        project_id=entry.project_id,
+        start=entry.start,
+        end=entry.end,
+        description=entry.description,
+        total_time=hours_between(entry.start, entry.end),
+    )
 
 
 @router.get("/day")
 def read_time_by_day(
     session: SessionDep, year: Optional[int] = None, day_of_year: Optional[int] = None
 ) -> list[DayTimeEntry]:
-    query = select(
-        Time.id,
-        Time.project_id,
-        Time.start,
-        Time.end,
-        Time.description,
-        (func.extract("epoch", Time.end - Time.start) / 3600.0).label("total_time"),
-    )
+    query = select(Time)
 
     if year is not None:
-        query = query.where(func.extract("year", Time.start) == year)
+        query = query.where(*_year_filter(year))
 
-    if day_of_year is not None:
-        query = query.where(func.extract("doy", Time.start) == day_of_year)
+    if day_of_year is not None and year is not None:
+        days_in_year = (date(year + 1, 1, 1) - date(year, 1, 1)).days
+        if not 1 <= day_of_year <= days_in_year:
+            return []
+        day_start = datetime(year, 1, 1) + timedelta(days=day_of_year - 1)
+        query = query.where(
+            Time.start >= day_start, Time.start < day_start + timedelta(days=1)
+        )
+    elif day_of_year is not None:
+        # The requested day recurs once per year, so without a year it cannot
+        # be expressed as a single date range; filter in Python instead.
+        entries = [
+            entry
+            for entry in session.exec(query).all()
+            if entry.start.timetuple().tm_yday == day_of_year
+        ]
+        return [_day_time_entry(entry) for entry in entries]
 
-    time = session.exec(query).all()
-    return time
+    return [_day_time_entry(entry) for entry in session.exec(query).all()]
+
+
+def _project_totals(rows) -> list[ProjectTime]:
+    totals = {}
+    for row in rows:
+        key = (row.project_id, row.project_name, row.project_nr)
+        totals[key] = totals.get(key, 0.0) + hours_between(row.start, row.end)
+
+    return [
+        ProjectTime(
+            project_id=project_id,
+            project_name=project_name,
+            project_nr=project_nr,
+            total_time=total_time,
+        )
+        for (project_id, project_name, project_nr), total_time in sorted(
+            totals.items(), key=lambda item: item[0][0]
+        )
+    ]
 
 
 @router.get("/project")
 def read_time_by_project(
     session: SessionDep, calendar_week: Optional[int] = None, year: Optional[int] = None
 ) -> list[ProjectTime]:
-    query = (
-        select(
-            Project.id.label("project_id"),
-            Project.name.label("project_name"),
-            Project.project_nr,
-            func.sum(func.extract("epoch", Time.end - Time.start) / 3600.0).label(
-                "total_time"
-            ),
-        )
-        .group_by(Project.id)
-        .join(Project, Project.id == Time.project_id)
-    )
-
-    if calendar_week is not None:
-        query = query.where(func.extract("week", Time.start) == calendar_week)
+    query = select(
+        Project.id.label("project_id"),
+        Project.name.label("project_name"),
+        Project.project_nr,
+        Time.start,
+        Time.end,
+    ).join(Project, Project.id == Time.project_id)
 
     if year is not None:
-        query = query.where(func.extract("year", Time.start) == year)
+        query = query.where(*_year_filter(year))
 
-    time = session.exec(query).all()
-    return time
+    if calendar_week is not None:
+        if year is not None:
+            # The same ISO week number can occur at the start and the end of a
+            # calendar year (belonging to two different ISO years), so the
+            # week matches up to two date ranges.
+            ranges = iso_week_year_ranges(year, calendar_week)
+            if not ranges:
+                return []
+            query = query.where(
+                or_(
+                    *(
+                        and_(Time.start >= start, Time.start < end)
+                        for start, end in ranges
+                    )
+                )
+            )
+        else:
+            # The requested week recurs once per year, so without a year it
+            # cannot be expressed as a single date range; filter in Python.
+            rows = [
+                row
+                for row in session.exec(query).all()
+                if iso_week(row.start) == calendar_week
+            ]
+            return _project_totals(rows)
+
+    return _project_totals(session.exec(query).all())
 
 
 @router.post("/")

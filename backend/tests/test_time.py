@@ -1,10 +1,3 @@
-# Note: the aggregation endpoints (GET /time/?year=, /time/year,
-# /time/calendar_week, /time/day_of_year, /time/day, /time/project,
-# /analytics/calendar_week/ and /contracts/weekly_hours) use
-# Postgres-specific EXTRACT() SQL and are not covered by this
-# SQLite-based test suite.
-
-
 def make_project(client, name="Acme", project_nr=1):
     response = client.post("/projects/", json={"name": name, "project_nr": project_nr})
     assert response.status_code == 200
