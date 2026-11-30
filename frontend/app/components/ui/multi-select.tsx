@@ -148,7 +148,7 @@ export function MultiSelect({
           onClick={toggle}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-8 w-44 items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-sm text-ink transition-colors hover:bg-surface-2"
+          className="flex h-9 w-44 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink transition-colors hover:bg-surface-2"
         >
           <span
             className={cn(

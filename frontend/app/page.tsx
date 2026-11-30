@@ -6,6 +6,7 @@ import { WeekDays } from "./daily";
 import { Modal } from "./components/modal";
 import { PageHeader } from "./components/page-header";
 import { Field, FormFooter } from "./components/form";
+import { YearFilter } from "./components/input";
 import { Alert } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
 import { Input, Select } from "./components/ui/input";
@@ -71,6 +72,9 @@ function parseTimeRanges(input: string): TimeEntry[] {
 
 export default function Home() {
   const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  // Bumped on Enter in the year filter — tells CalendarWeekTable to skip
+  // its debounce and fetch the typed year immediately.
+  const [yearApplyKey, setYearApplyKey] = useState<number>(0);
   const [calendarWeek, setCalendarWeek] = useState<number>(() =>
     calendarWeekOf(new Date()),
   );
@@ -258,6 +262,11 @@ export default function Home() {
         }`}
         actions={
           <>
+            <YearFilter
+              value={year}
+              onChange={setYear}
+              onEnter={() => setYearApplyKey((k) => k + 1)}
+            />
             <MultiSelect
               options={projectOptions}
               selected={selectedProjects}
@@ -279,6 +288,7 @@ export default function Home() {
           onDefaultSelect={handleDefaultSelect}
           refreshKey={refreshKey}
           projectIds={projectIds}
+          applyYearKey={yearApplyKey}
         />
         <div className="flex flex-col gap-6">
           <WeekDays

@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-table";
 import { apiFetch, withProjectIds } from "./lib/api";
 import { cn } from "./lib/cn";
-import { YearFilter } from "./components/input";
 import { Card, CardHeader } from "./components/ui/card";
 import { DataTable } from "./components/ui/data-table";
 import { formatHours, formatSigned } from "./lib/format";
@@ -29,6 +28,7 @@ type CalendarWeekProps = {
   onDefaultSelect?: (year: number, calendarWeek: number) => void;
   refreshKey: number;
   projectIds: number[];
+  applyYearKey?: number;
 };
 
 export function CalendarWeekTable({
@@ -39,6 +39,7 @@ export function CalendarWeekTable({
   onDefaultSelect,
   refreshKey,
   projectIds,
+  applyYearKey = 0,
 }: CalendarWeekProps) {
   const [data, setData] = useState<KWTime[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +93,16 @@ export function CalendarWeekTable({
       if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
     };
   }, [year]);
+
+  // applyYearKey > 0 means the user pressed Enter in the year filter: skip
+  // the debounce and fetch immediately.
+  const yearRef = useRef(year);
+  yearRef.current = year;
+  useEffect(() => {
+    if (applyYearKey === 0) return;
+    if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
+    setDebouncedYear(yearRef.current);
+  }, [applyYearKey]);
 
   const columns = useMemo<ColumnDef<KWTime>[]>(() => {
     const cols: ColumnDef<KWTime>[] = [
@@ -185,26 +196,17 @@ export function CalendarWeekTable({
 
   return (
     <Card>
-      <CardHeader
-        title="Calendar weeks"
-        actions={
-          <YearFilter
-            value={year}
-            onChange={onYearChange}
-            onEnter={() => setDebouncedYear(year)}
-          />
-        }
-      />
+      <CardHeader title="Calendar weeks" />
       {/* Cap = viewport height minus the page chrome (sticky header 3.5rem,
-          main padding 1.5rem, page header 4.75rem, card header 3.5rem) and a
-          2rem bottom gap — the same margin as the left side (lg:px-8) — so
+          main padding 1.5rem, page header 4.75rem, card header 2.75rem) and
+          a 2rem bottom gap — the same margin as the left side (lg:px-8) — so
           the table uses the entire vertical space when there are enough
           weeks; with fewer it stays content-sized. */}
       <DataTable
         table={table}
         loading={loading}
         error={error}
-        maxHeight="calc(100vh - 15.25rem)"
+        maxHeight="calc(100vh - 14.5rem)"
         isRowSelected={(row) =>
           row.original.year === year &&
           row.original.calendar_week === calendarWeek

@@ -24,7 +24,7 @@ export function YearFilter({
       </label>
       <Input
         id={id}
-        size="sm"
+        size="md"
         type="number"
         min="0"
         placeholder="(all)"
