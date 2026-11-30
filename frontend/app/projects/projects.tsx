@@ -13,7 +13,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -77,7 +76,6 @@ export function Projects() {
     null,
   );
   const [year, setYear] = useState<number>(0);
-  const [debouncedYear, setDebouncedYear] = useState<number>(0);
   const [data, setData] = useState<ProjectTime[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +94,6 @@ export function Projects() {
   const [budgetProjectId, setBudgetProjectId] = useState<string>("");
   const [budgetHours, setBudgetHours] = useState<string>("");
   const [budgetYear, setBudgetYear] = useState<string>("");
-  const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
   // Remember the ?project=... name; it is resolved to an id below, once
   // the project list has loaded.
@@ -130,22 +127,9 @@ export function Projects() {
   }, [loadBudgets]);
 
   useEffect(() => {
-    if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    debounceTimeout.current = setTimeout(() => {
-      setDebouncedYear(year);
-    }, 500);
-    return () => {
-      if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    };
-  }, [year]);
-
-  useEffect(() => {
     setLoading(true);
     setError(null);
-    const url =
-      debouncedYear > 0
-        ? `/time/project?year=${debouncedYear}`
-        : "/time/project";
+    const url = year > 0 ? `/time/project?year=${year}` : "/time/project";
     apiFetch<ProjectTime[]>(url)
       .then((json) => {
         setData(json);
@@ -155,7 +139,7 @@ export function Projects() {
         setError(err instanceof Error ? err.message : "Failed to fetch data");
         setLoading(false);
       });
-  }, [debouncedYear]);
+  }, [year]);
 
   const projectOptions = useMemo(
     () =>

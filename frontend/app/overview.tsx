@@ -28,7 +28,6 @@ type CalendarWeekProps = {
   onDefaultSelect?: (year: number, calendarWeek: number) => void;
   refreshKey: number;
   projectIds: number[];
-  applyYearKey?: number;
 };
 
 export function CalendarWeekTable({
@@ -39,15 +38,12 @@ export function CalendarWeekTable({
   onDefaultSelect,
   refreshKey,
   projectIds,
-  applyYearKey = 0,
 }: CalendarWeekProps) {
   const [data, setData] = useState<KWTime[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [debouncedYear, setDebouncedYear] = useState<number>(year);
   const [targets, setTargets] = useState<WorkingHoursTarget[]>([]);
-  const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
   const appliedDefaultRef = useRef(false);
 
   useEffect(() => {
@@ -60,9 +56,7 @@ export function CalendarWeekTable({
     setLoading(true);
     setError(null);
     const url = withProjectIds(
-      debouncedYear > 0
-        ? `/time/calendar_week?year=${debouncedYear}`
-        : "/time/calendar_week",
+      year > 0 ? `/time/calendar_week?year=${year}` : "/time/calendar_week",
       projectIds,
     );
     apiFetch<KWTime[]>(url)
@@ -82,27 +76,7 @@ export function CalendarWeekTable({
         setError(err instanceof Error ? err.message : "Failed to fetch data");
         setLoading(false);
       });
-  }, [debouncedYear, refreshKey, projectIds]);
-
-  useEffect(() => {
-    if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    debounceTimeout.current = setTimeout(() => {
-      setDebouncedYear(year);
-    }, 500);
-    return () => {
-      if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    };
-  }, [year]);
-
-  // applyYearKey > 0 means the user pressed Enter in the year filter: skip
-  // the debounce and fetch immediately.
-  const yearRef = useRef(year);
-  yearRef.current = year;
-  useEffect(() => {
-    if (applyYearKey === 0) return;
-    if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
-    setDebouncedYear(yearRef.current);
-  }, [applyYearKey]);
+  }, [year, refreshKey, projectIds]);
 
   const columns = useMemo<ColumnDef<KWTime>[]>(() => {
     const cols: ColumnDef<KWTime>[] = [
