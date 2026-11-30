@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -147,8 +148,44 @@ export function DayDetail({
     }
   };
 
+  const projectById = useMemo(() => {
+    const map = new Map<number, Project>();
+    for (const project of projects) map.set(project.id, project);
+    return map;
+  }, [projects]);
+
   const columns = useMemo<ColumnDef<TimeEntry, any>[]>(
     () => [
+      {
+        id: "project",
+        accessorFn: (row) => projectById.get(row.project_id)?.name ?? "",
+        header: "Project",
+        cell: (info) => {
+          const project = projectById.get(info.row.original.project_id);
+          if (!project) return "—";
+          return (
+            <Link
+              href={`/projects?project=${encodeURIComponent(project.name)}`}
+              className="inline-flex items-center gap-1 rounded-md border border-accent-soft-border bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink transition-colors hover:opacity-80 hover:underline"
+            >
+              {project.name}
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-3 w-3"
+              >
+                <path d="M7 7h10v10" />
+                <path d="M7 17 17 7" />
+              </svg>
+            </Link>
+          );
+        },
+      },
       columnHelper.accessor("start", {
         header: () => "Start",
         cell: (info) => formatTime(info.getValue()),
@@ -190,7 +227,7 @@ export function DayDetail({
         ),
       }),
     ],
-    [openEdit],
+    [openEdit, projectById],
   );
 
   const table = useReactTable({
