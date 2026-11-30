@@ -264,7 +264,7 @@ export function Projects() {
         cell: (info) => (
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="accent-link"
               size="sm"
               onClick={() => openEditBudget(info.row.original)}
               aria-label="Edit budget"
@@ -272,7 +272,7 @@ export function Projects() {
               Edit
             </Button>
             <Button
-              variant="danger-ghost"
+              variant="danger-link"
               size="sm"
               onClick={() => setPendingBudgetDelete(info.row.original)}
               aria-label="Delete budget"

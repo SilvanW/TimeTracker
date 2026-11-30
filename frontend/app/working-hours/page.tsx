@@ -119,7 +119,7 @@ export default function WorkingHoursPage() {
       header: () => "",
       cell: (info) => (
         <Button
-          variant="danger-ghost"
+          variant="danger-link"
           size="sm"
           onClick={() => setPendingDelete(info.row.original)}
           aria-label="Delete working hours"

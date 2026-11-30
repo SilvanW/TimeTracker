@@ -246,7 +246,7 @@ export function DayDetail({
         cell: (info) => (
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="accent-link"
               size="sm"
               type="button"
               onClick={() => openEdit(info.row.original)}
@@ -255,7 +255,7 @@ export function DayDetail({
               Edit
             </Button>
             <Button
-              variant="danger-ghost"
+              variant="danger-link"
               size="sm"
               type="button"
               onClick={() => setPendingDelete(info.row.original)}

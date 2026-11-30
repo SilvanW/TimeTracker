@@ -2,7 +2,14 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
 
 export type ButtonVariant =
-  "primary" | "outline" | "ghost" | "danger" | "danger-ghost" | "accent-soft";
+  | "primary"
+  | "outline"
+  | "ghost"
+  | "danger"
+  | "danger-ghost"
+  | "accent-soft"
+  | "accent-link"
+  | "danger-link";
 
 export type ButtonSize = "sm" | "md";
 
@@ -20,6 +27,10 @@ const variants: Record<ButtonVariant, string> = {
     "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10",
   "accent-soft":
     "border border-accent-soft-border bg-accent-soft text-accent-ink hover:opacity-80",
+  "accent-link":
+    "border border-accent-soft-border bg-accent-soft font-semibold text-accent-ink hover:opacity-80",
+  "danger-link":
+    "border border-red-200 bg-red-50 font-semibold text-red-700 hover:opacity-80 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400",
 };
 
 const sizes: Record<ButtonSize, string> = {
