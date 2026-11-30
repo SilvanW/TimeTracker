@@ -22,7 +22,7 @@ export function ConfirmDialog({
     <Modal title={title} onClose={onCancel}>
       <p className="text-sm text-ink-2">{message}</p>
       <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button variant="danger" onClick={onConfirm}>

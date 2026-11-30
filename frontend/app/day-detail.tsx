@@ -18,6 +18,7 @@ import {
   type FormEvent,
 } from "react";
 import { apiFetch, withProjectIds } from "./lib/api";
+import { ConfirmDialog } from "./components/confirm-dialog";
 import { Modal } from "./components/modal";
 import { Field, FormFooter } from "./components/form";
 import { Button } from "./components/ui/button";
@@ -72,6 +73,7 @@ export function DayDetail({
   const [editStart, setEditStart] = useState<string>("");
   const [editEnd, setEditEnd] = useState<string>("");
   const [editDescription, setEditDescription] = useState<string>("");
+  const [pendingDelete, setPendingDelete] = useState<TimeEntry | null>(null);
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -166,6 +168,17 @@ export function DayDetail({
     }
   };
 
+  const deleteTime = async (entry: TimeEntry) => {
+    try {
+      await apiFetch(`/time/?time_id=${entry.id}`, { method: "DELETE" });
+      onEdited();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete time entry",
+      );
+    }
+  };
+
   const projectById = useMemo(() => {
     const map = new Map<number, Project>();
     for (const project of projects) map.set(project.id, project);
@@ -233,15 +246,26 @@ export function DayDetail({
         id: "actions",
         header: () => "",
         cell: (info) => (
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => openEdit(info.row.original)}
-            aria-label="Edit time entry"
-          >
-            Edit
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() => openEdit(info.row.original)}
+              aria-label="Edit time entry"
+            >
+              Edit
+            </Button>
+            <Button
+              variant="danger-ghost"
+              size="sm"
+              type="button"
+              onClick={() => setPendingDelete(info.row.original)}
+              aria-label="Delete time entry"
+            >
+              ×
+            </Button>
+          </div>
         ),
       }),
     ],
@@ -322,6 +346,22 @@ export function DayDetail({
             />
           </form>
         </Modal>
+      )}
+      {pendingDelete !== null && (
+        <ConfirmDialog
+          title="Delete time entry"
+          message={`Delete the ${formatHours(pendingDelete.total_time)}h time entry for ${
+            projectById.get(pendingDelete.project_id)?.name ?? "unknown project"
+          } (${formatTime(pendingDelete.start)}–${formatTime(
+            pendingDelete.end,
+          )})?`}
+          onConfirm={() => {
+            const entry = pendingDelete;
+            setPendingDelete(null);
+            void deleteTime(entry);
+          }}
+          onCancel={() => setPendingDelete(null)}
+        />
       )}
     </div>
   );
