@@ -1,3 +1,6 @@
+import pytest
+
+
 def make_project(client, name="Acme", project_nr=1):
     response = client.post("/projects/", json={"name": name, "project_nr": project_nr})
     assert response.status_code == 200
@@ -455,4 +458,34 @@ class TestTimeByProject:
             "/time/project", params={"calendar_week": 53, "year": 2025}
         )
 
+        assert response.json() == []
+
+
+class TestYearParamValidation:
+    """`year` below 1 used to reach `year_range` and 500 (no year 0 in
+    Python); it is now rejected by FastAPI validation with a 422."""
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/time/",
+            "/time/year",
+            "/time/calendar_week",
+            "/time/day_of_year",
+            "/time/day",
+            "/time/project",
+        ],
+    )
+    @pytest.mark.parametrize("year", [0, -1])
+    def test_year_below_one_is_rejected(self, client, path, year):
+        response = client.get(path, params={"year": year})
+
+        assert response.status_code == 422
+        # FastAPI validation errors use a `detail` list, not `{"error": ...}`.
+        assert "detail" in response.json()
+
+    def test_year_one_is_accepted(self, client):
+        response = client.get("/time/year", params={"year": 1})
+
+        assert response.status_code == 200
         assert response.json() == []

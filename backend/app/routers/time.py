@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import and_, or_
 from sqlmodel import select
 
@@ -32,8 +32,13 @@ def _year_filter(year: int):
     return Time.start >= start_of_year, Time.start < start_of_next_year
 
 
+# `year` must be >= 1 on every endpoint: `year_range(0)` would raise
+# (Python has no year 0) and turn into a 500. "All years" is expressed by
+# omitting the parameter, so anything below 1 is rejected with a 422.
 @router.get("/")
-def read_time(session: SessionDep, year: Optional[int] = None) -> list[Time]:
+def read_time(
+    session: SessionDep, year: Optional[int] = Query(None, ge=1)
+) -> list[Time]:
     query = select(Time)
 
     if year is not None:
@@ -44,7 +49,9 @@ def read_time(session: SessionDep, year: Optional[int] = None) -> list[Time]:
 
 
 @router.get("/year")
-def get_time_by_year(session: SessionDep, year: Optional[int] = None) -> list[YearTime]:
+def get_time_by_year(
+    session: SessionDep, year: Optional[int] = Query(None, ge=1)
+) -> list[YearTime]:
     query = select(Time.start, Time.end)
 
     if year is not None:
@@ -62,7 +69,7 @@ def get_time_by_year(session: SessionDep, year: Optional[int] = None) -> list[Ye
 
 @router.get("/calendar_week")
 def get_time_by_calendar_week(
-    session: SessionDep, year: Optional[int] = None
+    session: SessionDep, year: Optional[int] = Query(None, ge=1)
 ) -> list[KWTime]:
     # Groups use the calendar year (EXTRACT(YEAR) semantics) combined with the
     # ISO week number, so e.g. 2025-12-29 (ISO week 1 of 2026) is grouped as
@@ -85,7 +92,7 @@ def get_time_by_calendar_week(
 
 @router.get("/day_of_year")
 def get_time_by_day_of_year(
-    session: SessionDep, year: Optional[int] = None
+    session: SessionDep, year: Optional[int] = Query(None, ge=1)
 ) -> list[DOYTime]:
     query = select(Time.start, Time.end)
 
@@ -116,7 +123,9 @@ def _day_time_entry(entry: Time) -> DayTimeEntry:
 
 @router.get("/day")
 def read_time_by_day(
-    session: SessionDep, year: Optional[int] = None, day_of_year: Optional[int] = None
+    session: SessionDep,
+    year: Optional[int] = Query(None, ge=1),
+    day_of_year: Optional[int] = None,
 ) -> list[DayTimeEntry]:
     query = select(Time)
 
@@ -165,7 +174,9 @@ def _project_totals(rows) -> list[ProjectTime]:
 
 @router.get("/project")
 def read_time_by_project(
-    session: SessionDep, calendar_week: Optional[int] = None, year: Optional[int] = None
+    session: SessionDep,
+    calendar_week: Optional[int] = None,
+    year: Optional[int] = Query(None, ge=1),
 ) -> list[ProjectTime]:
     query = select(
         Project.id.label("project_id"),
