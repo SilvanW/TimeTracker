@@ -486,7 +486,19 @@ export default function Home() {
                     id="time-start-input"
                     type="datetime-local"
                     value={timeStart}
-                    onChange={(e) => setTimeStart(e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setTimeStart(value);
+                      // Keep the end on the same day as the start; only the
+                      // end's time is preserved.
+                      if (value.length >= 10) {
+                        setTimeEnd((end) =>
+                          end.length >= 10
+                            ? `${value.slice(0, 10)}${end.slice(10)}`
+                            : end,
+                        );
+                      }
+                    }}
                   />
                 </Field>
                 <Field
