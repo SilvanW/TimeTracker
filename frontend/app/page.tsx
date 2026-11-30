@@ -295,15 +295,13 @@ export default function Home() {
             refreshKey={refreshKey}
             projectIds={projectIds}
           />
-          {selectedDay > 0 && (
-            <DayDetail
-              year={year}
-              dayOfYear={selectedDay}
-              refreshKey={refreshKey}
-              onEdited={() => setRefreshKey((k) => k + 1)}
-              projectIds={projectIds}
-            />
-          )}
+          <DayDetail
+            year={year}
+            dayOfYear={selectedDay}
+            refreshKey={refreshKey}
+            onEdited={() => setRefreshKey((k) => k + 1)}
+            projectIds={projectIds}
+          />
           <Detail
             year={year}
             calendarWeek={calendarWeek}

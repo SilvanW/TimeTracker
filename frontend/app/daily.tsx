@@ -129,6 +129,18 @@ export function WeekDays({
       .sort((a, b) => a.day_of_year - b.day_of_year);
   }, [data, debouncedParams]);
 
+  // Keep a day of the shown week selected so the day detail is always
+  // meaningful: on initial load nothing is selected yet, and after a
+  // week/year/project change the previously selected day is usually not
+  // part of the shown week anymore. In both cases, pick the first day
+  // with data.
+  useEffect(() => {
+    if (rows.length === 0) return;
+    if (!rows.some((row) => row.day_of_year === selectedDay)) {
+      onDaySelect(rows[0].day_of_year);
+    }
+  }, [rows, selectedDay, onDaySelect]);
+
   const columns = useMemo<ColumnDef<DayTime, any>[]>(() => {
     const cols: ColumnDef<DayTime, any>[] = [
       columnHelper.accessor("day_of_year", {

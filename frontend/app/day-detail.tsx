@@ -96,9 +96,18 @@ export function DayDetail({
 
   useEffect(() => {
     setError(null);
+    // No day selected yet (the days-of-week table picks one by default).
+    if (debouncedParams.dayOfYear <= 0) {
+      setData([]);
+      return;
+    }
+    // Year 0 means "all years": the backend rejects year=0 (ge=1), but the
+    // endpoint also supports a year-less day lookup.
     apiFetch<TimeEntry[]>(
       withProjectIds(
-        `/time/day?year=${debouncedParams.year}&day_of_year=${debouncedParams.dayOfYear}`,
+        `/time/day?${
+          debouncedParams.year > 0 ? `year=${debouncedParams.year}&` : ""
+        }day_of_year=${debouncedParams.dayOfYear}`,
         projectIds,
       ),
     )
