@@ -99,6 +99,9 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     setYearTotal(null);
+    // Year 0 means "all years" — no single-year total applies, so skip the
+    // request instead of sending the literal value 0 to the backend.
+    if (year <= 0) return;
     apiFetch<{ year: number; total_time: number }[]>(`/time/year?year=${year}`)
       .then((json) => {
         if (cancelled) return;

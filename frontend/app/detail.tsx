@@ -84,9 +84,13 @@ export function Detail({ year, calendarWeek, refreshKey }: DetailProps) {
 
   useEffect(() => {
     setError(null);
-    apiFetch<ProjectTime[]>(
-      `/time/project?calendar_week=${debouncedParams.calendarWeek}&year=${debouncedParams.year}`,
-    )
+    // Year 0 means "all years" (YearFilter) — the backend expects that as an
+    // omitted `year` param, not the literal value 0 (which it cannot handle).
+    const url =
+      debouncedParams.year > 0
+        ? `/time/project?calendar_week=${debouncedParams.calendarWeek}&year=${debouncedParams.year}`
+        : `/time/project?calendar_week=${debouncedParams.calendarWeek}`;
+    apiFetch<ProjectTime[]>(url)
       .then((json) => setData(json))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to fetch data"),
