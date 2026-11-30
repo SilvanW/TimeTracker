@@ -195,10 +195,16 @@ export function CalendarWeekTable({
           />
         }
       />
+      {/* Cap = viewport height minus the page chrome (sticky header 3.5rem,
+          main padding 1.5rem, page header 4.75rem, card header 3.5rem) and a
+          2rem bottom gap — the same margin as the left side (lg:px-8) — so
+          the table uses the entire vertical space when there are enough
+          weeks; with fewer it stays content-sized. */}
       <DataTable
         table={table}
         loading={loading}
         error={error}
+        maxHeight="calc(100vh - 15.25rem)"
         isRowSelected={(row) =>
           row.original.year === year &&
           row.original.calendar_week === calendarWeek
