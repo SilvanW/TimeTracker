@@ -59,7 +59,9 @@ export function dayTargetHours(
   year: number,
   dayOfYear: number,
 ): number | null {
-  const date = new Date(Date.UTC(year, 0, dayOfYear - 1));
+  // Date.UTC(year, 0, n) normalizes to the n-th day of the year, so the
+  // 1-based day-of-year maps directly (no -1, which would be a day early).
+  const date = new Date(Date.UTC(year, 0, dayOfYear));
   const pct = effectiveTargetOnDate(targets, date);
   return pct === null ? null : FULL_WEEK_HOURS / WORKING_DAYS_PER_WEEK;
 }

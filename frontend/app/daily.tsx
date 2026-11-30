@@ -128,7 +128,9 @@ export function WeekDays({
         header: () => "Date",
         cell: (info) => {
           const row = info.row.original;
-          const date = new Date(Date.UTC(row.year, 0, row.day_of_year - 1));
+          // Date.UTC(year, 0, n) normalizes to the n-th day of the year, so a
+          // 1-based day-of-year maps directly (no -1, which lands a day early).
+          const date = new Date(Date.UTC(row.year, 0, row.day_of_year));
           return date.toISOString().slice(0, 10);
         },
       }),
