@@ -2,6 +2,14 @@
 
 Simple time tracking application for local deployment.
 
+## ToDo
+
+- Block booking on projects that are over budget
+- Set date of second field in add time to same as first on change
+- day detail filter is the wrong way around (default to no order in frontend but retrieved with order of first time entry (start time) first )
+- set start date and time to now in the add time ui
+- make day detail row deletable with assert message
+
 ## Development
 
 ### Prerequisites

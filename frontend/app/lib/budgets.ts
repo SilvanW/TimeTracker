@@ -13,6 +13,25 @@ export function fetchProjectBudgets(): Promise<ProjectBudget[]> {
   return apiFetch<ProjectBudget[]>("/projects/budgets");
 }
 
+// The budget that applies when adding time in `year` for a project: a
+// budget for that exact year takes precedence, otherwise the total budget
+// (year null). Returns null when neither exists.
+export function budgetForEntryYear(
+  budgets: ProjectBudget[],
+  projectId: number,
+  year: number,
+): { hours: number; scope: "year" | "total" } | null {
+  const projectBudgets = budgets.filter((b) => b.project_id === projectId);
+
+  const yearly = projectBudgets.find((b) => b.year === year);
+  if (yearly) return { hours: yearly.time_budget_hours, scope: "year" };
+
+  const total = projectBudgets.find((b) => b.year === null);
+  if (total) return { hours: total.time_budget_hours, scope: "total" };
+
+  return null;
+}
+
 // Budget hours that apply for `year` (0 = all years), or null when none is
 // defined. For a specific year that is the budget stored for that year. For
 // "all years" the total budget (year null) applies; when there is no total

@@ -12,6 +12,11 @@ import { Button } from "./components/ui/button";
 import { Input, Select } from "./components/ui/input";
 import { MultiSelect } from "./components/ui/multi-select";
 import { apiFetch, withProjectIds } from "./lib/api";
+import {
+  budgetForEntryYear,
+  fetchProjectBudgets,
+  type ProjectBudget,
+} from "./lib/budgets";
 import { formatHours } from "./lib/format";
 import { fetchProjects, type Project } from "./lib/projects";
 import {
@@ -47,6 +52,10 @@ function localDateTimeIso(date: Date): string {
 }
 
 type TimeEntry = { start: string; end: string };
+
+// The per-project totals as returned by /time/project (only the fields the
+// budget check needs).
+type ProjectTime = { project_id: number; total_time: number };
 
 // Extract "H:MM-HH:MM" ranges (e.g. "4:45-7:40 10:30-12:15") as "HH:MM" pairs.
 function parseTimeRanges(input: string): TimeEntry[] {
@@ -90,6 +99,13 @@ export default function Home() {
   const [timePaste, setTimePaste] = useState<string>("");
   const [timeDescription, setTimeDescription] = useState<string>("");
   const [yearTotal, setYearTotal] = useState<number | null>(null);
+  const [budgets, setBudgets] = useState<ProjectBudget[]>([]);
+  // Recorded hours vs. budget per project, for the entry year it was
+  // computed for (see the effect below).
+  const [budgetStatus, setBudgetStatus] = useState<{
+    entryYear: number;
+    status: Record<number, { hours: number; used: number }>;
+  } | null>(null);
 
   // On first load, select the top row of the calendar week table (the most
   // recent week with data) instead of the current week.
@@ -101,6 +117,9 @@ export default function Home() {
   useEffect(() => {
     fetchProjects()
       .then(setProjects)
+      .catch(() => {});
+    fetchProjectBudgets()
+      .then(setBudgets)
       .catch(() => {});
   }, []);
 
@@ -151,6 +170,71 @@ export default function Home() {
     setSelectedDay(0);
   }, [year, calendarWeek]);
 
+  // Year of the entry being added (start date in manual mode, the day in
+  // paste mode) — it determines which budget applies. Null when the modal
+  // is closed or the date is not (yet) complete.
+  const entryYear = showAddTime
+    ? (() => {
+        const dateValue = timeMode === "manual" ? timeStart : timeDay;
+        return dateValue.length >= 4 ? Number(dateValue.slice(0, 4)) : null;
+      })()
+    : null;
+
+  // Which projects are at or over their budget for the entry being added?
+  // A per-year budget for the entry's year takes precedence over the total
+  // budget; the recorded time is then the project's total for that year
+  // (per-year budget) or across all years (total budget).
+  useEffect(() => {
+    if (entryYear === null || budgets.length === 0) return;
+
+    const checks: {
+      projectId: number;
+      hours: number;
+      scope: "year" | "total";
+    }[] = [];
+    for (const project of projects) {
+      const budget = budgetForEntryYear(budgets, project.id, entryYear);
+      if (budget !== null) {
+        checks.push({ projectId: project.id, ...budget });
+      }
+    }
+    if (checks.length === 0) return;
+
+    const yearTotalsPromise = checks.some((check) => check.scope === "year")
+      ? apiFetch<ProjectTime[]>(`/time/project?year=${entryYear}`)
+      : Promise.resolve([]);
+    const totalTotalsPromise = checks.some((check) => check.scope === "total")
+      ? apiFetch<ProjectTime[]>("/time/project")
+      : Promise.resolve([]);
+
+    let cancelled = false;
+    Promise.all([yearTotalsPromise, totalTotalsPromise])
+      .then(([yearTotals, totalTotals]) => {
+        if (cancelled) return;
+        const status: Record<number, { hours: number; used: number }> = {};
+        for (const check of checks) {
+          const totals = check.scope === "year" ? yearTotals : totalTotals;
+          const used =
+            totals.find((row) => row.project_id === check.projectId)
+              ?.total_time ?? 0;
+          status[check.projectId] = { hours: check.hours, used };
+        }
+        setBudgetStatus({ entryYear, status });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [entryYear, budgets, projects]);
+
+  // The fetched status is only valid for the entry year it was computed for
+  // — stale results (e.g. after the date changed) are ignored instead of
+  // clearing the state synchronously.
+  const activeBudgetStatus =
+    budgetStatus !== null && budgetStatus.entryYear === entryYear
+      ? budgetStatus.status
+      : {};
+
   const openAddTime = () => {
     const start = new Date();
     start.setHours(9, 0, 0, 0);
@@ -193,14 +277,6 @@ export default function Home() {
     setTimeEntries((entries) => entries.filter((_, i) => i !== index));
   };
 
-  const canSubmitTime =
-    timeProjectId !== "" &&
-    (timeMode === "manual"
-      ? timeStart !== "" && timeEnd !== "" && timeEnd > timeStart
-      : timeDay !== "" &&
-        timeEntries.length > 0 &&
-        timeEntries.every((entry) => entry.end > entry.start));
-
   // Hours between the two "YYYY-MM-DDTHH:MM" values (manual mode).
   const manualTimeWorked =
     timeStart !== "" && timeEnd !== "" && timeEnd > timeStart
@@ -210,6 +286,42 @@ export default function Home() {
   // Hours of a "HH:MM" value (for the per-entry time worked in paste mode).
   const hoursOfTime = (time: string) =>
     Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60;
+
+  // Hours of the entry being added: the manual range, or the sum of the
+  // paste-mode entries (invalid ones are ignored).
+  const addedTimeWorked =
+    timeMode === "manual"
+      ? (manualTimeWorked ?? 0)
+      : timeEntries.reduce(
+          (sum, entry) =>
+            sum +
+            (entry.end > entry.start
+              ? hoursOfTime(entry.end) - hoursOfTime(entry.start)
+              : 0),
+          0,
+        );
+
+  const selectedBudgetStatus =
+    timeProjectId === ""
+      ? undefined
+      : activeBudgetStatus[Number(timeProjectId)];
+
+  // Blocks bookings that would put a project over its budget: either the
+  // project is already over it, or the hours being added exceed what is
+  // still left (filling the budget exactly is still allowed).
+  const isOverBudget = (projectId: number) => {
+    const status = activeBudgetStatus[projectId];
+    return status !== undefined && status.used + addedTimeWorked > status.hours;
+  };
+
+  const canSubmitTime =
+    timeProjectId !== "" &&
+    !isOverBudget(Number(timeProjectId)) &&
+    (timeMode === "manual"
+      ? timeStart !== "" && timeEnd !== "" && timeEnd > timeStart
+      : timeDay !== "" &&
+        timeEntries.length > 0 &&
+        timeEntries.every((entry) => entry.end > entry.start));
 
   const handleSubmitTime = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -313,7 +425,20 @@ export default function Home() {
       {showAddTime && (
         <Modal title="Add time" onClose={() => setShowAddTime(false)} wide>
           <form onSubmit={handleSubmitTime} className="flex flex-col gap-4">
-            <Field id="time-project-input" label="Project">
+            <Field
+              id="time-project-input"
+              label="Project"
+              hint={
+                selectedBudgetStatus !== undefined &&
+                isOverBudget(Number(timeProjectId)) ? (
+                  <span className="text-red-700 dark:text-red-400">
+                    {selectedBudgetStatus.used > selectedBudgetStatus.hours
+                      ? `Project is over budget (${formatHours(selectedBudgetStatus.used)} h of ${formatHours(selectedBudgetStatus.hours)} h) — adding time is blocked`
+                      : `Adding ${formatHours(addedTimeWorked)} h would exceed the project budget (${formatHours(selectedBudgetStatus.used)} h of ${formatHours(selectedBudgetStatus.hours)} h used) — adding time is blocked`}
+                  </span>
+                ) : undefined
+              }
+            >
               <Select
                 id="time-project-input"
                 value={timeProjectId}
