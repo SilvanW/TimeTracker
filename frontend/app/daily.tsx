@@ -13,7 +13,7 @@ import { apiFetch } from "./lib/api";
 import { cn } from "./lib/cn";
 import { Card, CardHeader } from "./components/ui/card";
 import { DataTable } from "./components/ui/data-table";
-import { formatHours, formatSigned } from "./lib/format";
+import { formatDay, formatHours, formatSigned } from "./lib/format";
 import {
   dayTargetHours,
   fetchWorkingHoursTargets,
@@ -131,7 +131,7 @@ export function WeekDays({
           // Date.UTC(year, 0, n) normalizes to the n-th day of the year, so a
           // 1-based day-of-year maps directly (no -1, which lands a day early).
           const date = new Date(Date.UTC(row.year, 0, row.day_of_year));
-          return date.toISOString().slice(0, 10);
+          return formatDay(date);
         },
       }),
       columnHelper.accessor("total_time", {
