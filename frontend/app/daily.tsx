@@ -9,7 +9,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiFetch } from "./lib/api";
+import { apiFetch, withProjectIds } from "./lib/api";
 import { cn } from "./lib/cn";
 import { Card, CardHeader } from "./components/ui/card";
 import { DataTable } from "./components/ui/data-table";
@@ -56,12 +56,14 @@ export function WeekDays({
   selectedDay,
   onDaySelect,
   refreshKey,
+  projectIds,
 }: {
   year: number;
   calendarWeek: number;
   selectedDay: number;
   onDaySelect: (dayOfYear: number) => void;
   refreshKey: number;
+  projectIds: number[];
 }) {
   const [data, setData] = useState<DayTime[]>([]);
   const [targets, setTargets] = useState<WorkingHoursTarget[]>([]);
@@ -99,12 +101,17 @@ export function WeekDays({
       setData([]);
       return;
     }
-    apiFetch<DayTime[]>(`/time/day_of_year?year=${debouncedParams.year}`)
+    apiFetch<DayTime[]>(
+      withProjectIds(
+        `/time/day_of_year?year=${debouncedParams.year}`,
+        projectIds,
+      ),
+    )
       .then((json) => setData(json))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to fetch data"),
       );
-  }, [debouncedParams, refreshKey]);
+  }, [debouncedParams, refreshKey, projectIds]);
 
   const rows = useMemo(() => {
     if (debouncedParams.year <= 0 || debouncedParams.calendarWeek < 1)
@@ -122,8 +129,8 @@ export function WeekDays({
       .sort((a, b) => a.day_of_year - b.day_of_year);
   }, [data, debouncedParams]);
 
-  const columns = useMemo<ColumnDef<DayTime, any>[]>(
-    () => [
+  const columns = useMemo<ColumnDef<DayTime, any>[]>(() => {
+    const cols: ColumnDef<DayTime, any>[] = [
       columnHelper.accessor("day_of_year", {
         header: () => "Date",
         cell: (info) => {
@@ -138,7 +145,12 @@ export function WeekDays({
         header: () => "Total time",
         cell: (info) => formatHours(Number(info.getValue())),
       }),
-      {
+    ];
+
+    // The working-hours target applies to all of the user's work, so the
+    // difference column is hidden while a project filter is active.
+    if (projectIds.length === 0) {
+      cols.push({
         id: "time_diff",
         accessorFn: (row) => {
           const target = dayTargetHours(targets, row.year, row.day_of_year);
@@ -163,10 +175,11 @@ export function WeekDays({
             </span>
           );
         },
-      },
-    ],
-    [targets],
-  );
+      });
+    }
+
+    return cols;
+  }, [targets, projectIds]);
 
   const table = useReactTable({
     data: rows,

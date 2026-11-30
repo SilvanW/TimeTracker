@@ -461,6 +461,137 @@ class TestTimeByProject:
         assert response.json() == []
 
 
+class TestProjectIdsParam:
+    """Optional repeatable `project_ids` filter on the GET endpoints."""
+
+    def _make_two_projects(self, client):
+        p1 = make_project(client, name="Alpha", project_nr=1)
+        p2 = make_project(client, name="Beta", project_nr=2)
+        return p1, p2
+
+    def test_calendar_week(self, client):
+        p1, p2 = self._make_two_projects(client)
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+        make_time(client, p2["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+
+        response = client.get("/time/calendar_week", params={"project_ids": p2["id"]})
+
+        assert response.json() == [
+            {"year": 2025, "calendar_week": 23, "total_time": 8.0},
+        ]
+
+    def test_multiple_ids(self, client):
+        p1, p2 = self._make_two_projects(client)
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+        make_time(client, p2["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+
+        response = client.get(
+            "/time/calendar_week", params={"project_ids": [p1["id"], p2["id"]]}
+        )
+
+        assert response.json() == [
+            {"year": 2025, "calendar_week": 23, "total_time": 16.0},
+        ]
+
+    def test_year(self, client):
+        p1, p2 = self._make_two_projects(client)
+        make_time(client, p1["id"], "2024-06-02T09:00:00", "2024-06-02T17:00:00")
+        make_time(client, p2["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+
+        response = client.get("/time/year", params={"project_ids": p1["id"]})
+
+        assert response.json() == [{"year": 2024, "total_time": 8.0}]
+
+    def test_day_of_year(self, client):
+        p1, p2 = self._make_two_projects(client)
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+        make_time(client, p2["id"], "2025-06-02T08:00:00", "2025-06-02T12:00:00")
+
+        response = client.get(
+            "/time/day_of_year", params={"year": 2025, "project_ids": p1["id"]}
+        )
+
+        assert response.json() == [
+            {"year": 2025, "day_of_year": 153, "total_time": 8.0},
+        ]
+
+    def test_day(self, client):
+        p1, p2 = self._make_two_projects(client)
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+        make_time(client, p2["id"], "2025-06-02T08:00:00", "2025-06-02T12:00:00")
+
+        response = client.get(
+            "/time/day",
+            params={"year": 2025, "day_of_year": 153, "project_ids": p2["id"]},
+        )
+
+        body = response.json()
+        assert len(body) == 1
+        assert body[0]["project_id"] == p2["id"]
+        assert body[0]["total_time"] == 4.0
+
+    def test_project(self, client):
+        p1, p2 = self._make_two_projects(client)
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+        make_time(client, p2["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+
+        response = client.get(
+            "/time/project",
+            params={"calendar_week": 23, "year": 2025, "project_ids": p1["id"]},
+        )
+
+        assert response.json() == [
+            {
+                "project_id": p1["id"],
+                "project_name": "Alpha",
+                "project_nr": 1,
+                "total_time": 8.0,
+            },
+        ]
+
+    def test_combines_with_year(self, client):
+        p1, _ = self._make_two_projects(client)
+        make_time(client, p1["id"], "2024-06-02T09:00:00", "2024-06-02T17:00:00")
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+
+        response = client.get(
+            "/time/calendar_week", params={"year": 2024, "project_ids": p1["id"]}
+        )
+
+        assert response.json() == [
+            {"year": 2024, "calendar_week": 22, "total_time": 8.0},
+        ]
+
+    def test_unknown_project_id_returns_empty(self, client):
+        p1, _ = self._make_two_projects(client)
+        make_time(client, p1["id"], "2025-06-02T09:00:00", "2025-06-02T17:00:00")
+
+        response = client.get("/time/calendar_week", params={"project_ids": 999})
+
+        assert response.json() == []
+
+
+class TestProjectIdsParamValidation:
+    """Non-integer `project_ids` values are rejected by FastAPI (422)."""
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/time/",
+            "/time/year",
+            "/time/calendar_week",
+            "/time/day_of_year",
+            "/time/day",
+            "/time/project",
+        ],
+    )
+    def test_non_integer_is_rejected(self, client, path):
+        response = client.get(path, params={"project_ids": "not-a-number"})
+
+        assert response.status_code == 422
+        assert "detail" in response.json()
+
+
 class TestYearParamValidation:
     """`year` below 1 used to reach `year_range` and 500 (no year 0 in
     Python); it is now rejected by FastAPI validation with a 422."""

@@ -6,7 +6,7 @@ import {
   ColumnDef,
   SortingState,
 } from "@tanstack/react-table";
-import { apiFetch } from "./lib/api";
+import { apiFetch, withProjectIds } from "./lib/api";
 import { cn } from "./lib/cn";
 import { YearFilter } from "./components/input";
 import { Card, CardHeader } from "./components/ui/card";
@@ -28,6 +28,7 @@ type CalendarWeekProps = {
   onCalendarWeekChange: (value: number) => void;
   onDefaultSelect?: (year: number, calendarWeek: number) => void;
   refreshKey: number;
+  projectIds: number[];
 };
 
 export function CalendarWeekTable({
@@ -37,6 +38,7 @@ export function CalendarWeekTable({
   onCalendarWeekChange,
   onDefaultSelect,
   refreshKey,
+  projectIds,
 }: CalendarWeekProps) {
   const [data, setData] = useState<KWTime[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,10 +58,12 @@ export function CalendarWeekTable({
   useEffect(() => {
     setLoading(true);
     setError(null);
-    const url =
+    const url = withProjectIds(
       debouncedYear > 0
         ? `/time/calendar_week?year=${debouncedYear}`
-        : "/time/calendar_week";
+        : "/time/calendar_week",
+      projectIds,
+    );
     apiFetch<KWTime[]>(url)
       .then((json) => {
         setData(json);
@@ -77,7 +81,7 @@ export function CalendarWeekTable({
         setError(err instanceof Error ? err.message : "Failed to fetch data");
         setLoading(false);
       });
-  }, [debouncedYear, refreshKey]);
+  }, [debouncedYear, refreshKey, projectIds]);
 
   useEffect(() => {
     if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
@@ -104,7 +108,12 @@ export function CalendarWeekTable({
         header: "Total time",
         cell: (info) => formatHours(Number(info.getValue())),
       },
-      {
+    ];
+
+    // The working-hours target applies to all of the user's work, so the
+    // difference column is hidden while a project filter is active.
+    if (projectIds.length === 0) {
+      cols.push({
         id: "time_diff",
         accessorFn: (row) => {
           const target = weekTargetHours(
@@ -137,8 +146,8 @@ export function CalendarWeekTable({
             </span>
           );
         },
-      },
-    ];
+      });
+    }
 
     // Safety net: the backend is expected to return only the known fields
     // above, but any unexpected extra field is still rendered as a plain
@@ -156,7 +165,7 @@ export function CalendarWeekTable({
     }
 
     return cols;
-  }, [data, targets]);
+  }, [data, targets, projectIds]);
 
   const table = useReactTable({
     data,

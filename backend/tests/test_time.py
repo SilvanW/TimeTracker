@@ -40,6 +40,30 @@ class TestReadTime:
         assert len(body) == 2
         assert [t["description"] for t in body] == ["a", "b"]
 
+    def test_project_ids_filter(self, client):
+        p1 = make_project(client, name="Acme", project_nr=1)
+        p2 = make_project(client, name="Beta", project_nr=2)
+        make_time(client, p1["id"], description="a")
+        make_time(client, p2["id"], description="b")
+
+        response = client.get("/time/", params={"project_ids": p2["id"]})
+
+        body = response.json()
+        assert len(body) == 1
+        assert body[0]["description"] == "b"
+
+    def test_multiple_project_ids(self, client):
+        p1 = make_project(client, name="Acme", project_nr=1)
+        p2 = make_project(client, name="Beta", project_nr=2)
+        make_time(client, p1["id"], description="a")
+        make_time(client, p2["id"], description="b")
+
+        response = client.get("/time/", params={"project_ids": [p1["id"], p2["id"]]})
+
+        body = response.json()
+        assert len(body) == 2
+        assert [t["description"] for t in body] == ["a", "b"]
+
 
 class TestCreateTime:
     def test_create_with_description(self, client):

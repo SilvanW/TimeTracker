@@ -9,10 +9,17 @@ import { Field, FormFooter } from "./components/form";
 import { Alert } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
 import { Input, Select } from "./components/ui/input";
-import { apiFetch } from "./lib/api";
+import { MultiSelect } from "./components/ui/multi-select";
+import { apiFetch, withProjectIds } from "./lib/api";
 import { formatHours } from "./lib/format";
 import { fetchProjects, type Project } from "./lib/projects";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 
 // ISO-8601 calendar week of a date — the same value the backend's
 // PostgreSQL EXTRACT(WEEK FROM ...) produces.
@@ -70,6 +77,7 @@ export default function Home() {
   const [selectedDay, setSelectedDay] = useState<number>(0);
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showAddTime, setShowAddTime] = useState<boolean>(false);
   const [timeProjectId, setTimeProjectId] = useState<string>("");
@@ -95,6 +103,25 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  // Stable identity so child fetch effects only re-run when the selection
+  // itself changes, not on every re-render of the page.
+  const projectIds = useMemo(
+    () => selectedProjects.map(Number),
+    [selectedProjects],
+  );
+
+  const projectOptions = useMemo(
+    () =>
+      projects.map((project) => ({
+        value: String(project.id),
+        label:
+          project.project_nr !== null
+            ? `${project.name} (${project.project_nr})`
+            : project.name,
+      })),
+    [projects],
+  );
+
   // Total hours of the selected year, shown in the page subtitle.
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +129,9 @@ export default function Home() {
     // Year 0 means "all years" — no single-year total applies, so skip the
     // request instead of sending the literal value 0 to the backend.
     if (year <= 0) return;
-    apiFetch<{ year: number; total_time: number }[]>(`/time/year?year=${year}`)
+    apiFetch<{ year: number; total_time: number }[]>(
+      withProjectIds(`/time/year?year=${year}`, projectIds),
+    )
       .then((json) => {
         if (cancelled) return;
         setYearTotal(json[0]?.total_time ?? 0);
@@ -113,7 +142,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [year, refreshKey]);
+  }, [year, refreshKey, projectIds]);
 
   // A selected day only makes sense for the displayed week — drop it when
   // the week or year changes.
@@ -228,9 +257,17 @@ export default function Home() {
           yearTotal !== null ? ` · Year total: ${formatHours(yearTotal)} h` : ""
         }`}
         actions={
-          <Button variant="primary" onClick={openAddTime}>
-            Add time
-          </Button>
+          <>
+            <MultiSelect
+              options={projectOptions}
+              selected={selectedProjects}
+              onChange={setSelectedProjects}
+              label="Projects"
+            />
+            <Button variant="primary" onClick={openAddTime}>
+              Add time
+            </Button>
+          </>
         }
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -241,6 +278,7 @@ export default function Home() {
           onCalendarWeekChange={setCalendarWeek}
           onDefaultSelect={handleDefaultSelect}
           refreshKey={refreshKey}
+          projectIds={projectIds}
         />
         <div className="flex flex-col gap-6">
           <WeekDays
@@ -249,6 +287,7 @@ export default function Home() {
             selectedDay={selectedDay}
             onDaySelect={setSelectedDay}
             refreshKey={refreshKey}
+            projectIds={projectIds}
           />
           {selectedDay > 0 && (
             <DayDetail
@@ -256,12 +295,14 @@ export default function Home() {
               dayOfYear={selectedDay}
               refreshKey={refreshKey}
               onEdited={() => setRefreshKey((k) => k + 1)}
+              projectIds={projectIds}
             />
           )}
           <Detail
             year={year}
             calendarWeek={calendarWeek}
             refreshKey={refreshKey}
+            projectIds={projectIds}
           />
         </div>
       </div>

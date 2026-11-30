@@ -1,6 +1,15 @@
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE ?? "https://localhost/api";
 
+// Appends the repeated `project_ids` params the /time endpoints accept for
+// project filtering; unchanged when no project is selected ("all projects").
+export function withProjectIds(url: string, projectIds: number[]): string {
+  if (projectIds.length === 0) return url;
+  const params = new URLSearchParams();
+  for (const id of projectIds) params.append("project_ids", String(id));
+  return `${url}${url.includes("?") ? "&" : "?"}${params.toString()}`;
+}
+
 /**
  * Fetch a JSON resource from the TimeTracker backend.
  *

@@ -32,17 +32,27 @@ def _year_filter(year: int):
     return Time.start >= start_of_year, Time.start < start_of_next_year
 
 
+def _project_filter(project_ids: Optional[list[int]]):
+    """WHERE clauses restricting to the given project IDs (None = all)."""
+    if not project_ids:
+        return ()
+    return (Time.project_id.in_(project_ids),)
+
+
 # `year` must be >= 1 on every endpoint: `year_range(0)` would raise
 # (Python has no year 0) and turn into a 500. "All years" is expressed by
 # omitting the parameter, so anything below 1 is rejected with a 422.
 @router.get("/")
 def read_time(
-    session: SessionDep, year: Optional[int] = Query(None, ge=1)
+    session: SessionDep,
+    year: Optional[int] = Query(None, ge=1),
+    project_ids: Optional[list[int]] = Query(None),
 ) -> list[Time]:
     query = select(Time)
 
     if year is not None:
         query = query.where(*_year_filter(year))
+    query = query.where(*_project_filter(project_ids))
 
     time = session.exec(query).all()
     return time
@@ -50,12 +60,15 @@ def read_time(
 
 @router.get("/year")
 def get_time_by_year(
-    session: SessionDep, year: Optional[int] = Query(None, ge=1)
+    session: SessionDep,
+    year: Optional[int] = Query(None, ge=1),
+    project_ids: Optional[list[int]] = Query(None),
 ) -> list[YearTime]:
     query = select(Time.start, Time.end)
 
     if year is not None:
         query = query.where(*_year_filter(year))
+    query = query.where(*_project_filter(project_ids))
 
     totals = {}
     for start, end in session.exec(query).all():
@@ -69,7 +82,9 @@ def get_time_by_year(
 
 @router.get("/calendar_week")
 def get_time_by_calendar_week(
-    session: SessionDep, year: Optional[int] = Query(None, ge=1)
+    session: SessionDep,
+    year: Optional[int] = Query(None, ge=1),
+    project_ids: Optional[list[int]] = Query(None),
 ) -> list[KWTime]:
     # Groups use the calendar year (EXTRACT(YEAR) semantics) combined with the
     # ISO week number, so e.g. 2025-12-29 (ISO week 1 of 2026) is grouped as
@@ -78,6 +93,7 @@ def get_time_by_calendar_week(
 
     if year is not None:
         query = query.where(*_year_filter(year))
+    query = query.where(*_project_filter(project_ids))
 
     totals = {}
     for start, end in session.exec(query).all():
@@ -92,12 +108,15 @@ def get_time_by_calendar_week(
 
 @router.get("/day_of_year")
 def get_time_by_day_of_year(
-    session: SessionDep, year: Optional[int] = Query(None, ge=1)
+    session: SessionDep,
+    year: Optional[int] = Query(None, ge=1),
+    project_ids: Optional[list[int]] = Query(None),
 ) -> list[DOYTime]:
     query = select(Time.start, Time.end)
 
     if year is not None:
         query = query.where(*_year_filter(year))
+    query = query.where(*_project_filter(project_ids))
 
     totals = {}
     for start, end in session.exec(query).all():
@@ -126,11 +145,13 @@ def read_time_by_day(
     session: SessionDep,
     year: Optional[int] = Query(None, ge=1),
     day_of_year: Optional[int] = None,
+    project_ids: Optional[list[int]] = Query(None),
 ) -> list[DayTimeEntry]:
     query = select(Time)
 
     if year is not None:
         query = query.where(*_year_filter(year))
+    query = query.where(*_project_filter(project_ids))
 
     if day_of_year is not None and year is not None:
         days_in_year = (date(year + 1, 1, 1) - date(year, 1, 1)).days
@@ -177,6 +198,7 @@ def read_time_by_project(
     session: SessionDep,
     calendar_week: Optional[int] = None,
     year: Optional[int] = Query(None, ge=1),
+    project_ids: Optional[list[int]] = Query(None),
 ) -> list[ProjectTime]:
     query = select(
         Project.id.label("project_id"),
@@ -188,6 +210,7 @@ def read_time_by_project(
 
     if year is not None:
         query = query.where(*_year_filter(year))
+    query = query.where(*_project_filter(project_ids))
 
     if calendar_week is not None:
         if year is not None:

@@ -9,7 +9,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useEffect, useRef, useState } from "react";
-import { apiFetch } from "./lib/api";
+import { apiFetch, withProjectIds } from "./lib/api";
 import { Card, CardHeader } from "./components/ui/card";
 import { DataTable } from "./components/ui/data-table";
 import { formatHours } from "./lib/format";
@@ -56,9 +56,15 @@ type DetailProps = {
   year: number;
   calendarWeek: number;
   refreshKey: number;
+  projectIds: number[];
 };
 
-export function Detail({ year, calendarWeek, refreshKey }: DetailProps) {
+export function Detail({
+  year,
+  calendarWeek,
+  refreshKey,
+  projectIds,
+}: DetailProps) {
   const [data, setData] = useState<ProjectTime[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -86,16 +92,18 @@ export function Detail({ year, calendarWeek, refreshKey }: DetailProps) {
     setError(null);
     // Year 0 means "all years" (YearFilter) — the backend expects that as an
     // omitted `year` param, not the literal value 0 (which it cannot handle).
-    const url =
+    const url = withProjectIds(
       debouncedParams.year > 0
         ? `/time/project?calendar_week=${debouncedParams.calendarWeek}&year=${debouncedParams.year}`
-        : `/time/project?calendar_week=${debouncedParams.calendarWeek}`;
+        : `/time/project?calendar_week=${debouncedParams.calendarWeek}`,
+      projectIds,
+    );
     apiFetch<ProjectTime[]>(url)
       .then((json) => setData(json))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to fetch data"),
       );
-  }, [debouncedParams, refreshKey]);
+  }, [debouncedParams, refreshKey, projectIds]);
 
   const table = useReactTable({
     data,
