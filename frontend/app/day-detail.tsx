@@ -17,7 +17,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { apiFetch } from "./lib/api";
+import { apiFetch, withProjectIds } from "./lib/api";
 import { Modal } from "./components/modal";
 import { Field, FormFooter } from "./components/form";
 import { Button } from "./components/ui/button";
@@ -48,6 +48,7 @@ type DayDetailProps = {
   dayOfYear: number;
   refreshKey: number;
   onEdited: () => void;
+  projectIds: number[];
 };
 
 export function DayDetail({
@@ -55,10 +56,15 @@ export function DayDetail({
   dayOfYear,
   refreshKey,
   onEdited,
+  projectIds,
 }: DayDetailProps) {
   const [data, setData] = useState<TimeEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  // Default to sorting by start time (newest first) instead of the backend's
+  // insertion order.
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: "start", desc: true },
+  ]);
   const [debouncedParams, setDebouncedParams] = useState({ year, dayOfYear });
   const [projects, setProjects] = useState<Project[]>([]);
   const [editing, setEditing] = useState<TimeEntry | null>(null);
@@ -91,13 +97,16 @@ export function DayDetail({
   useEffect(() => {
     setError(null);
     apiFetch<TimeEntry[]>(
-      `/time/day?year=${debouncedParams.year}&day_of_year=${debouncedParams.dayOfYear}`,
+      withProjectIds(
+        `/time/day?year=${debouncedParams.year}&day_of_year=${debouncedParams.dayOfYear}`,
+        projectIds,
+      ),
     )
       .then((json) => setData(json))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to fetch data"),
       );
-  }, [debouncedParams, refreshKey]);
+  }, [debouncedParams, refreshKey, projectIds]);
 
   const openEdit = useCallback((entry: TimeEntry) => {
     setEditing(entry);
