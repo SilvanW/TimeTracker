@@ -13,17 +13,27 @@ export function fetchProjectBudgets(): Promise<ProjectBudget[]> {
   return apiFetch<ProjectBudget[]>("/projects/budgets");
 }
 
-// Budget that applies for `year` (0 = all years -> the total budget, i.e. the
-// row with a null year), or null when none is defined.
-export function budgetForScope(
+// Budget hours that apply for `year` (0 = all years), or null when none is
+// defined. For a specific year that is the budget stored for that year. For
+// "all years" the total budget (year null) applies; when there is no total
+// budget, the yearly budgets are summed so they still show up in the
+// all-years view.
+export function budgetHoursForScope(
   budgets: ProjectBudget[],
   projectId: number,
   year: number,
-): ProjectBudget | null {
-  const budget = budgets.find(
-    (b) =>
-      b.project_id === projectId &&
-      (year === 0 ? b.year === null : b.year === year),
-  );
-  return budget ?? null;
+): number | null {
+  const projectBudgets = budgets.filter((b) => b.project_id === projectId);
+
+  if (year !== 0) {
+    const budget = projectBudgets.find((b) => b.year === year);
+    return budget ? budget.time_budget_hours : null;
+  }
+
+  const total = projectBudgets.find((b) => b.year === null);
+  if (total) return total.time_budget_hours;
+
+  const yearly = projectBudgets.filter((b) => b.year !== null);
+  if (yearly.length === 0) return null;
+  return yearly.reduce((sum, b) => sum + b.time_budget_hours, 0);
 }

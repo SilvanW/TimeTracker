@@ -29,7 +29,7 @@ import { DataTable } from "../components/ui/data-table";
 import { MultiSelect } from "../components/ui/multi-select";
 import { Input, Select } from "../components/ui/input";
 import { Field, FormFooter } from "../components/form";
-import { budgetForScope, type ProjectBudget } from "../lib/budgets";
+import { budgetHoursForScope, type ProjectBudget } from "../lib/budgets";
 import { cn } from "../lib/cn";
 import { fetchProjects, type Project } from "../lib/projects";
 import { formatHours, formatSigned } from "../lib/format";
@@ -185,13 +185,12 @@ export function Projects() {
       {
         id: "budget",
         accessorFn: (row: ProjectTime) =>
-          budgetForScope(budgets, row.project_id, year)?.time_budget_hours ??
-          null,
+          budgetHoursForScope(budgets, row.project_id, year),
         header: () => "Budget",
         cell: (info) => {
           const row = info.row.original;
-          const budget = budgetForScope(budgets, row.project_id, year);
-          if (!budget) return "—";
+          const hours = budgetHoursForScope(budgets, row.project_id, year);
+          if (hours === null) return "—";
           return (
             <Button
               variant="accent-soft"
@@ -200,7 +199,7 @@ export function Projects() {
                 setSelectedBudgetProjects([String(row.project_id)])
               }
             >
-              {formatHours(budget.time_budget_hours)}
+              {formatHours(hours)}
             </Button>
           );
         },
@@ -208,17 +207,15 @@ export function Projects() {
       {
         id: "difference",
         accessorFn: (row: ProjectTime) => {
-          const budget = budgetForScope(budgets, row.project_id, year);
-          return budget
-            ? Number(row.total_time) - budget.time_budget_hours
-            : null;
+          const hours = budgetHoursForScope(budgets, row.project_id, year);
+          return hours === null ? null : Number(row.total_time) - hours;
         },
         header: () => "Difference",
         cell: (info) => {
           const row = info.row.original;
-          const budget = budgetForScope(budgets, row.project_id, year);
-          if (!budget) return "—";
-          const diff = Number(row.total_time) - budget.time_budget_hours;
+          const hours = budgetHoursForScope(budgets, row.project_id, year);
+          if (hours === null) return "—";
+          const diff = Number(row.total_time) - hours;
           return (
             <span
               className={cn(
