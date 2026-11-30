@@ -147,7 +147,9 @@ def read_time_by_day(
     day_of_year: Optional[int] = None,
     project_ids: Optional[list[int]] = Query(None),
 ) -> list[DayTimeEntry]:
-    query = select(Time)
+    # Earliest start first, so a day's entries read top-to-bottom in the
+    # order they were worked (the day-detail table relies on this order).
+    query = select(Time).order_by(Time.start)
 
     if year is not None:
         query = query.where(*_year_filter(year))

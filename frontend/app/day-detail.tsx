@@ -61,11 +61,9 @@ export function DayDetail({
 }: DayDetailProps) {
   const [data, setData] = useState<TimeEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  // Default to sorting by start time (newest first) instead of the backend's
-  // insertion order.
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "start", desc: true },
-  ]);
+  // No default sorting: the backend already returns the day's entries ordered
+  // by start time (earliest first), which is what we want to display.
+  const [sorting, setSorting] = useState<SortingState>([]);
   const [debouncedParams, setDebouncedParams] = useState({ year, dayOfYear });
   const [projects, setProjects] = useState<Project[]>([]);
   const [editing, setEditing] = useState<TimeEntry | null>(null);

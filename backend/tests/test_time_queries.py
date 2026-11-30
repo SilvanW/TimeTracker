@@ -260,6 +260,29 @@ class TestTimeByDay:
 
         assert response.json() == []
 
+    def test_entries_ordered_by_start_time(self, client):
+        project = make_project(client)
+        # Inserted in non-chronological order on the same day.
+        make_time(
+            client,
+            project["id"],
+            "2025-06-02T13:00:00",
+            "2025-06-02T17:00:00",
+            "afternoon",
+        )
+        make_time(
+            client,
+            project["id"],
+            "2025-06-02T09:00:00",
+            "2025-06-02T12:00:00",
+            "morning",
+        )
+
+        response = client.get("/time/day", params={"year": 2025, "day_of_year": 153})
+
+        body = response.json()
+        assert [e["description"] for e in body] == ["morning", "afternoon"]
+
 
 class TestTimeByProject:
     def _make_two_projects(self, client):
