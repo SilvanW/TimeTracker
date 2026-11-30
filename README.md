@@ -4,9 +4,7 @@ Simple time tracking application for local deployment.
 
 ## ToDo
 
-- 
 - day detail filter is the wrong way around (default to no order in frontend but retrieved with order of first time entry (start time) first )
-- set start date and time to now in the add time ui
 - make day detail row deletable with assert message
 
 ## Development

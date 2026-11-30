@@ -236,13 +236,12 @@ export default function Home() {
       : {};
 
   const openAddTime = () => {
-    const start = new Date();
-    start.setHours(9, 0, 0, 0);
+    const now = new Date();
     setTimeProjectId("");
     setTimeMode("manual");
-    setTimeStart(localDateTimeIso(start));
-    setTimeEnd(localDateTimeIso(new Date()));
-    setTimeDay(localDateIso(new Date()));
+    setTimeStart(localDateTimeIso(now));
+    setTimeEnd(localDateTimeIso(now));
+    setTimeDay(localDateIso(now));
     setTimeEntries([]);
     setTimePaste("");
     setTimeDescription("");
