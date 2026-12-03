@@ -107,3 +107,4 @@ Open [http://localhost:3000](http://localhost:3000) in the browser.
 - [x] overview of single day
 - [x] add description per day
 - [x] llm call to get short summary of week based on description
+- [ ] Block overlapping time ingest by the time span of input
