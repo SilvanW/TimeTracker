@@ -46,7 +46,7 @@ def make_time(client, project_id, start, end, description=None):
 def stub_call_llm(monkeypatch, captured):
     def fake_call_llm(prompt):
         captured.append(prompt)
-        return "A short summary."
+        return "Worked on the login bug, code review"
 
     monkeypatch.setattr(summary_module, "call_llm", fake_call_llm)
 
@@ -99,7 +99,7 @@ class TestSummarizeWeek:
         body = response.json()
         assert body["year"] == YEAR
         assert body["calendar_week"] == WEEK
-        assert body["summary"] == "A short summary."
+        assert body["summary"] == "Worked on the login bug, code review"
 
         # The prompt is the template with the {comments} placeholder
         # replaced by chronologically ordered, one-line-per-entry comments.
@@ -225,6 +225,26 @@ class TestSummarizeWeek:
 
         assert response.status_code == 503
         assert "LLM_MODEL" in response.json()["detail"]
+
+
+class TestNormalizeSummary:
+    def test_collapses_line_breaks_and_whitespace(self):
+        assert (
+            summary_module.normalize_summary("alpha\n\nbeta   gamma")
+            == "alpha beta gamma"
+        )
+
+    def test_drops_trailing_period(self):
+        assert summary_module.normalize_summary("alpha, beta.") == "alpha, beta"
+
+    def test_keeps_clean_input_unchanged(self):
+        assert summary_module.normalize_summary("alpha, beta") == "alpha, beta"
+
+    def test_keeps_inner_periods(self):
+        assert (
+            summary_module.normalize_summary("e.g. setup, review")
+            == "e.g. setup, review"
+        )
 
 
 class TestCallLlm:

@@ -132,6 +132,15 @@ def call_llm(prompt: str) -> str:
     return content.strip()
 
 
+def normalize_summary(text: str) -> str:
+    """Flatten tiny-model output that ignores the one-line instruction:
+    collapse line breaks/extra whitespace and drop a trailing period."""
+    text = " ".join(text.split())
+    if text.endswith("."):
+        text = text[:-1]
+    return text
+
+
 @router.post("/week")
 def summarize_week(body: WeekSummaryRequest, session: SessionDep) -> WeekSummary:
     ranges = iso_week_year_ranges(body.year, body.calendar_week)
@@ -167,7 +176,7 @@ def summarize_week(body: WeekSummaryRequest, session: SessionDep) -> WeekSummary
             ),
         )
 
-    summary = call_llm(build_prompt(comments))
+    summary = normalize_summary(call_llm(build_prompt(comments)))
     return WeekSummary(
         year=body.year, calendar_week=body.calendar_week, summary=summary
     )

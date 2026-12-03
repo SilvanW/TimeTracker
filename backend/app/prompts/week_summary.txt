@@ -1,14 +1,17 @@
-You are writing a short weekly work summary.
+Summarize one work week in ONE single line.
 
-Below are the time-tracking comments the user recorded for one calendar week.
-Each line is one entry, formatted as:
+Below are time-tracking entries from one week. Each line is:
   [project] date start-end (hours) :: comment
 
 {comments}
 
-Write a concise summary of what the user worked on during this week.
-- Keep it to 3 to 6 sentences.
-- Group related work together and mention the projects involved.
-- Write in plain prose, in the same language the comments are written in.
-- Only describe what is actually in the comments; do not invent work.
-- Do not add a title, headings, or bullet points — just the summary text.
+Write one line that lists what the user worked on, as short phrases joined by commas.
+Example format:
+Worked on login bug fix, code review, client call, CI setup
+
+Rules:
+- Exactly one line: no line breaks, no bullets, no title, no ending period.
+- At most 5 short phrases, a few words each.
+- Mention the project when the phrase alone does not say what it was for.
+- Write in the same language as the comments.
+- Only use what is in the entries; do not invent work.
