@@ -85,12 +85,9 @@ Open [http://localhost:3000](http://localhost:3000) in the browser.
 - [x] Manual time tracking with start, end and project
 - [x] Calendar week overview broken down by project
 - [x] Detail view filtered by project and calendar week
-- [ ] In the detail view, separate hours, time, and date for better readability
-- [ ] get pg schema from sql file
+- [x] In the detail view, separate hours, time, and date for better readability
 - [x] define expected calendar week time target for comparison
-- [ ] year in overview
-- [ ] overview of single day
-- [ ] add where work was done (home of office)
+- [x] year in overview
+- [x] overview of single day
 - [x] add description per day
-- [x] llm call to get short summary of week based on description
-- [ ] connect to git repositories to summarize commits
+- [ ] llm call to get short summary of week based on description
