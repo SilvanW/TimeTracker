@@ -1,0 +1,14 @@
+You are writing a short weekly work summary.
+
+Below are the time-tracking comments the user recorded for one calendar week.
+Each line is one entry, formatted as:
+  [project] date start-end (hours) :: comment
+
+{comments}
+
+Write a concise summary of what the user worked on during this week.
+- Keep it to 3 to 6 sentences.
+- Group related work together and mention the projects involved.
+- Write in plain prose, in the same language the comments are written in.
+- Only describe what is actually in the comments; do not invent work.
+- Do not add a title, headings, or bullet points — just the summary text.

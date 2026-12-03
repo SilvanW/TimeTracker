@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database.db import create_db_and_tables
-from .routers import analytics, contract, projects, time, working_hours
+from .routers import analytics, contract, projects, summary, time, working_hours
 
 
 @asynccontextmanager
@@ -26,6 +26,7 @@ app.add_middleware(
 
 app.include_router(projects.router)
 app.include_router(time.router)
+app.include_router(summary.router)
 app.include_router(analytics.router)
 app.include_router(contract.router)
 app.include_router(working_hours.router)

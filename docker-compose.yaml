@@ -31,6 +31,12 @@ services:
     environment:
       - PORT=80
       - POSTGRES_URL
+      # Weekly LLM summary (LM Studio / any OpenAI-compatible endpoint).
+      # LM Studio runs on the host, so reach it via host.docker.internal.
+      - LLM_API_URL=${LLM_API_URL:-http://host.docker.internal:1234/v1}
+      - LLM_MODEL=${LLM_MODEL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - postgres
     env_file: ".env"

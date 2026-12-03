@@ -42,6 +42,22 @@ To use the `test_postgres` instance instead, point at `localhost:5434`.
 
 > When deploying with `docker compose`, use `postgresql+psycopg2://postgres:your_password@postgres:5432/postgres` instead.
 
+The optional weekly LLM summary uses an OpenAI-compatible chat endpoint (by
+default a local [LM Studio](https://lmstudio.ai/) instance). To enable it, add
+to `.env`:
+
+```env
+LLM_API_URL=http://localhost:1234/v1
+LLM_MODEL=your-model-id
+```
+
+`LLM_MODEL` must be the model id your LLM instance serves (for LM Studio, see
+its developer tab). `LLM_API_KEY` is optional and only sent when set. When the
+backend runs in `docker compose`, point `LLM_API_URL` at the host instead, e.g.
+`http://host.docker.internal:1234/v1`. The prompt is editable in
+`backend/app/prompts/week_summary.txt` — its `{comments}` placeholder receives
+the week's time entries.
+
 ### 3. Start the backend
 
 ```bash
@@ -90,4 +106,4 @@ Open [http://localhost:3000](http://localhost:3000) in the browser.
 - [x] year in overview
 - [x] overview of single day
 - [x] add description per day
-- [ ] llm call to get short summary of week based on description
+- [x] llm call to get short summary of week based on description

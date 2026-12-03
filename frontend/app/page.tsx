@@ -379,6 +379,7 @@ export default function Home() {
           onDefaultSelect={handleDefaultSelect}
           refreshKey={refreshKey}
           projectIds={projectIds}
+          onError={setError}
         />
         <div className="flex flex-col gap-6">
           <WeekDays
