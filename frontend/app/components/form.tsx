@@ -24,7 +24,7 @@ export function Field({
   );
 }
 
-// Consistent modal footer: Cancel (ghost) + primary submit.
+// Consistent modal footer: Cancel (secondary) + primary submit.
 export function FormFooter({
   onCancel,
   submitLabel = "Save",
@@ -36,7 +36,7 @@ export function FormFooter({
 }) {
   return (
     <div className="mt-2 flex justify-end gap-2">
-      <Button type="button" variant="ghost" onClick={onCancel}>
+      <Button type="button" variant="secondary" onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" variant="primary" disabled={submitDisabled}>

@@ -3,7 +3,7 @@ import { cn } from "../../lib/cn";
 
 export type ButtonVariant =
   | "primary"
-  | "outline"
+  | "secondary"
   | "ghost"
   | "danger"
   | "danger-ghost"
@@ -20,7 +20,7 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-accent text-white shadow-sm hover:bg-accent-hover",
-  outline: "border border-line-strong bg-surface text-ink hover:bg-surface-2",
+  secondary: "bg-line text-ink shadow-sm hover:bg-line-strong",
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
   danger: "bg-red-600 text-white shadow-sm hover:bg-red-500",
   "danger-ghost":
@@ -45,7 +45,13 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(
-    { variant = "outline", size = "md", className, type = "button", ...props },
+    {
+      variant = "secondary",
+      size = "md",
+      className,
+      type = "button",
+      ...props
+    },
     ref,
   ) {
     return (
