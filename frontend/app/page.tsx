@@ -57,17 +57,18 @@ type TimeEntry = { start: string; end: string };
 // budget check needs).
 type ProjectTime = { project_id: number; total_time: number };
 
-// Extract "H:MM-HH:MM" ranges (e.g. "4:45-7:40 10:30-12:15") as "HH:MM" pairs.
+// Extract time ranges (e.g. "6:10-7:15 8-8:30 13-17:45") as "HH:MM" pairs.
+// Minutes are optional on both sides — "8" is read as "08:00".
 function parseTimeRanges(input: string): TimeEntry[] {
   const pad = (n: number) => String(n).padStart(2, "0");
   const ranges: TimeEntry[] = [];
-  const pattern = /(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/g;
+  const pattern = /(\d{1,2})(?::(\d{2}))?\s*[-–—]\s*(\d{1,2})(?::(\d{2}))?/g;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(input)) !== null) {
     const startHour = Number(match[1]);
-    const startMinute = Number(match[2]);
+    const startMinute = match[2] === undefined ? 0 : Number(match[2]);
     const endHour = Number(match[3]);
-    const endMinute = Number(match[4]);
+    const endMinute = match[4] === undefined ? 0 : Number(match[4]);
     if (startHour > 23 || startMinute > 59 || endHour > 23 || endMinute > 59) {
       continue;
     }
@@ -252,7 +253,7 @@ export default function Home() {
   const addParsedTimes = () => {
     const ranges = parseTimeRanges(timePaste);
     if (ranges.length === 0) {
-      setError("No times found. Use a format like 4:45-7:40 10:30-12:15.");
+      setError("No times found. Use a format like 6:10-7:15 8-8:30 13-17:45.");
       return;
     }
     setTimeEntries((entries) => [...entries, ...ranges]);
@@ -274,6 +275,12 @@ export default function Home() {
 
   const removeEntry = (index: number) => {
     setTimeEntries((entries) => entries.filter((_, i) => i !== index));
+  };
+
+  // Manually add an empty row, e.g. for a range the parser didn't extract.
+  // An incomplete row blocks submission (end > start check).
+  const addEntry = () => {
+    setTimeEntries((entries) => [...entries, { start: "", end: "" }]);
   };
 
   // Hours between the two "YYYY-MM-DDTHH:MM" values (manual mode).
@@ -533,7 +540,7 @@ export default function Home() {
                     <Input
                       id="time-paste-input"
                       type="text"
-                      placeholder="4:45-7:40 10:30-12:15"
+                      placeholder="6:10-7:15 8-8:30 8:45-9:05 9:25-11:45 13-17:45"
                       value={timePaste}
                       onChange={(e) => setTimePaste(e.target.value)}
                       onKeyDown={(e) => {
@@ -553,54 +560,60 @@ export default function Home() {
                     </Button>
                   </div>
                 </Field>
-                {timeEntries.length === 0 ? (
+                {timeEntries.length === 0 && (
                   <p className="text-sm text-ink-3">
                     Paste time ranges above, then add and edit them below.
                   </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {timeEntries.map((entry, index) => (
-                      <div key={index} className="flex items-center gap-2">
-                        <Input
-                          size="sm"
-                          type="time"
-                          value={entry.start}
-                          onChange={(e) =>
-                            updateEntryTime(index, "start", e.target.value)
-                          }
-                          className="w-28"
-                        />
-                        <span className="text-ink-3">–</span>
-                        <Input
-                          size="sm"
-                          type="time"
-                          value={entry.end}
-                          onChange={(e) =>
-                            updateEntryTime(index, "end", e.target.value)
-                          }
-                          className="w-28"
-                        />
-                        <div className="flex-1" />
-                        <span className="w-14 text-right text-sm text-ink-2">
-                          {entry.end > entry.start
-                            ? `${(
-                                hoursOfTime(entry.end) -
-                                hoursOfTime(entry.start)
-                              ).toFixed(2)} h`
-                            : ""}
-                        </span>
-                        <Button
-                          variant="danger-ghost"
-                          size="sm"
-                          onClick={() => removeEntry(index)}
-                          aria-label="Remove time range"
-                        >
-                          ×
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
                 )}
+                <div className="flex flex-col gap-2">
+                  {timeEntries.map((entry, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        size="sm"
+                        type="time"
+                        value={entry.start}
+                        onChange={(e) =>
+                          updateEntryTime(index, "start", e.target.value)
+                        }
+                        className="w-28"
+                      />
+                      <span className="text-ink-3">–</span>
+                      <Input
+                        size="sm"
+                        type="time"
+                        value={entry.end}
+                        onChange={(e) =>
+                          updateEntryTime(index, "end", e.target.value)
+                        }
+                        className="w-28"
+                      />
+                      <div className="flex-1" />
+                      <span className="w-14 text-right text-sm text-ink-2">
+                        {entry.end > entry.start
+                          ? `${(
+                              hoursOfTime(entry.end) - hoursOfTime(entry.start)
+                            ).toFixed(2)} h`
+                          : ""}
+                      </span>
+                      <Button
+                        variant="danger-ghost"
+                        size="sm"
+                        onClick={() => removeEntry(index)}
+                        aria-label="Remove time range"
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={addEntry}
+                    className="self-start"
+                  >
+                    + Add row
+                  </Button>
+                </div>
               </>
             )}
             <Field id="time-description-input" label="Description">
