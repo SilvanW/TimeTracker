@@ -94,17 +94,3 @@ pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in the browser.
-
-## MVP Features
-
-- [x] Project Based Time
-- [x] Manual time tracking with start, end and project
-- [x] Calendar week overview broken down by project
-- [x] Detail view filtered by project and calendar week
-- [x] In the detail view, separate hours, time, and date for better readability
-- [x] define expected calendar week time target for comparison
-- [x] year in overview
-- [x] overview of single day
-- [x] add description per day
-- [x] llm call to get short summary of week based on description
-- [x] Block overlapping time ingest by the time span of input
