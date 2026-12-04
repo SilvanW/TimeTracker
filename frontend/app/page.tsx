@@ -19,6 +19,11 @@ import {
 } from "./lib/budgets";
 import { formatHours } from "./lib/format";
 import { fetchProjects, type Project } from "./lib/projects";
+import {
+  overlappingEntries,
+  type StoredTime,
+  type TimeSpan,
+} from "./lib/time-overlap";
 import { parseTimeRanges, type TimeEntry } from "./lib/time-ranges";
 import {
   useCallback,
@@ -52,6 +57,13 @@ function localDateTimeIso(date: Date): string {
   return `${localDateIso(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// "2026-03-04T09:15:00" -> "04.03.2026, 09:15–10:00" (a stored span, for the
+// overlap hint).
+function formatStoredSpan(startIso: string, endIso: string): string {
+  const [y, m, d] = startIso.slice(0, 10).split("-");
+  return `${d}.${m}.${y}, ${startIso.slice(11, 16)}–${endIso.slice(11, 16)}`;
+}
+
 // The per-project totals as returned by /time/project (only the fields the
 // budget check needs).
 type ProjectTime = { project_id: number; total_time: number };
@@ -82,6 +94,13 @@ export default function Home() {
   const [budgetStatus, setBudgetStatus] = useState<{
     entryYear: number;
     status: Record<number, { hours: number; used: number }>;
+  } | null>(null);
+  // Stored entries fetched for the overlap check, tagged with the key of the
+  // period they cover (see overlapKey below) so stale results can be ignored,
+  // like budgetStatus.
+  const [overlapData, setOverlapData] = useState<{
+    key: string;
+    times: StoredTime[];
   } | null>(null);
 
   // On first load, select the top row of the calendar week table (the most
@@ -212,6 +231,83 @@ export default function Home() {
       ? budgetStatus.status
       : {};
 
+  // Years whose stored entries the input time span can overlap: the year(s) of
+  // the manual start/end, or the year of the paste day (plus the previous year
+  // on January 1, where an overnight entry started the previous day).
+  const overlapYears = useMemo(() => {
+    if (!showAddTime) return [];
+    if (timeMode === "manual") {
+      if (timeStart === "" || timeEnd === "" || timeEnd <= timeStart) return [];
+      const years = new Set<number>();
+      const startYear = Number(timeStart.slice(0, 4));
+      const endYear = Number(timeEnd.slice(0, 4));
+      if (startYear > 0) years.add(startYear);
+      if (endYear > 0) years.add(endYear);
+      return [...years].sort((a, b) => a - b);
+    }
+    if (timeDay === "") return [];
+    const year = Number(timeDay.slice(0, 4));
+    if (!year || year <= 0) return [];
+    const years = [year];
+    if (timeDay.slice(5, 7) === "01") years.push(year - 1);
+    return [...new Set(years)].sort((a, b) => a - b);
+  }, [showAddTime, timeMode, timeStart, timeEnd, timeDay]);
+
+  const overlapKey = overlapYears.length > 0 ? overlapYears.join(",") : null;
+
+  // The input time span(s) as epoch ms: the manual range, or each paste entry
+  // expanded to its day.
+  const inputSpans = useMemo<TimeSpan[]>(() => {
+    const spans: TimeSpan[] = [];
+    if (timeMode === "manual") {
+      if (timeStart !== "" && timeEnd !== "" && timeEnd > timeStart) {
+        const start = new Date(timeStart).getTime();
+        const end = new Date(timeEnd).getTime();
+        if (!Number.isNaN(start) && !Number.isNaN(end)) {
+          spans.push({ start, end });
+        }
+      }
+    } else if (timeDay !== "") {
+      for (const entry of timeEntries) {
+        if (
+          entry.start === "" ||
+          entry.end === "" ||
+          entry.end <= entry.start
+        ) {
+          continue;
+        }
+        const start = new Date(`${timeDay}T${entry.start}:00`).getTime();
+        const end = new Date(`${timeDay}T${entry.end}:00`).getTime();
+        if (!Number.isNaN(start) && !Number.isNaN(end)) {
+          spans.push({ start, end });
+        }
+      }
+    }
+    return spans;
+  }, [timeMode, timeStart, timeEnd, timeDay, timeEntries]);
+
+  // Stored entries the input can overlap, fetched for the relevant years (all
+  // projects — a time span can only be worked once). The overlapData key
+  // (checked in overlappingStored below) invalidates stale results, like
+  // budgetStatus; a failed fetch is treated as "no data" and does not block.
+  useEffect(() => {
+    if (overlapKey === null) return;
+    let cancelled = false;
+    Promise.all(
+      overlapYears.map((year) => apiFetch<StoredTime[]>(`/time/?year=${year}`)),
+    )
+      .then((lists) => {
+        if (!cancelled)
+          setOverlapData({ key: overlapKey, times: lists.flat() });
+      })
+      .catch(() => {
+        if (!cancelled) setOverlapData({ key: overlapKey, times: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [overlapKey, overlapYears]);
+
   const openAddTime = () => {
     const now = new Date();
     setTimeProjectId("");
@@ -222,6 +318,9 @@ export default function Home() {
     setTimeEntries([]);
     setTimePaste("");
     setTimeDescription("");
+    // Drop the previous session's overlap data so the check refetches for the
+    // (possibly same-year) span instead of trusting stale results.
+    setOverlapData(null);
     setError(null);
     setShowAddTime(true);
   };
@@ -296,9 +395,28 @@ export default function Home() {
     return status !== undefined && status.used + addedTimeWorked > status.hours;
   };
 
+  // Stored entries that overlap the input span(s); null while the fetch for
+  // the current period is still in flight.
+  const overlappingStored = useMemo(() => {
+    if (overlapData === null || overlapData.key !== overlapKey) return null;
+    return overlappingEntries(inputSpans, overlapData.times);
+  }, [overlapData, overlapKey, inputSpans]);
+
+  const overlapPending = overlapKey !== null && overlappingStored === null;
+  const hasOverlaps =
+    overlappingStored !== null && overlappingStored.length > 0;
+
+  const projectNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const project of projects) map.set(project.id, project.name);
+    return map;
+  }, [projects]);
+
   const canSubmitTime =
     timeProjectId !== "" &&
     !isOverBudget(Number(timeProjectId)) &&
+    !overlapPending &&
+    !hasOverlaps &&
     (timeMode === "manual"
       ? timeStart !== "" && timeEnd !== "" && timeEnd > timeStart
       : timeDay !== "" &&
@@ -592,6 +710,30 @@ export default function Home() {
                   </Button>
                 </div>
               </>
+            )}
+            {overlapPending && (
+              <p className="text-sm text-ink-3">
+                Checking for overlapping time…
+              </p>
+            )}
+            {hasOverlaps && overlappingStored !== null && (
+              <Alert tone="danger">
+                <p className="font-medium">
+                  Overlaps already recorded time — adding is blocked:
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {overlappingStored.slice(0, 5).map((entry) => (
+                    <li key={entry.id}>
+                      {projectNameById.get(entry.project_id) ??
+                        `Project ${entry.project_id}`}{" "}
+                      ({formatStoredSpan(entry.start, entry.end)})
+                    </li>
+                  ))}
+                  {overlappingStored.length > 5 && (
+                    <li>…and {overlappingStored.length - 5} more</li>
+                  )}
+                </ul>
+              </Alert>
             )}
             <Field id="time-description-input" label="Description">
               <Input
